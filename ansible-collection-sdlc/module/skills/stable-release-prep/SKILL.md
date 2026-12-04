@@ -289,7 +289,25 @@ git diff changelogs/changelog.yaml | grep -A 5 "^+.*VERSION:"
 
 echo ""
 echo "=== Verifying version order in changelog.yaml ==="
-grep -E '^\s+[0-9]+\.' changelogs/changelog.yaml | head -10
+# Verify VERSION is the last (newest) version in the file
+LAST_VERSION=$(grep -E '^\s+[0-9]+\.[0-9]+\.[0-9]+:' changelogs/changelog.yaml | tail -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+echo "Last version in changelog.yaml: $LAST_VERSION"
+
+if [ "$LAST_VERSION" = "VERSION" ]; then
+  echo "✓ VERSION is the newest version (last in file)"
+else
+  echo "✗ ERROR: VERSION should be last but found $LAST_VERSION"
+  echo "This indicates a version ordering issue"
+  exit 1
+fi
+
+# Verify it comes after the previous version in the same series
+MAJOR_MINOR=$(echo "VERSION" | grep -oE '^[0-9]+\.[0-9]+')
+PREV_VERSION=$(grep -E "^\s+${MAJOR_MINOR}\.[0-9]+:" changelogs/changelog.yaml | tail -2 | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+if [ -n "$PREV_VERSION" ]; then
+  echo "✓ Previous version in series: $PREV_VERSION"
+  echo "✓ New version added: VERSION"
+fi
 ```
 
 **Review the output:**
@@ -298,9 +316,7 @@ grep -E '^\s+[0-9]+\.' changelogs/changelog.yaml | head -10
 
 2. **changelog.yaml**: Should show new VERSION entry.
 
-3. **Version order**: Verify versions are listed in descending SemVer order (newest first):
-   - ✅ Correct: `2.0.0, 1.1.0, 1.0.0`
-   - ❌ Wrong: `2.0.0, 10.0.0, 1.1.0` (lexicographic, not semantic)
+3. **Version order**: Verify VERSION is the last (newest) entry and follows the previous version in its series
 
 **Red flags** (stop and investigate):
 - Changes to existing release notes in CHANGELOG.rst
