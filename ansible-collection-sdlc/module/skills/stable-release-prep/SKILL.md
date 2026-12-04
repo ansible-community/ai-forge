@@ -300,7 +300,18 @@ Provide next steps:
 1. Review changes: `git diff`
 2. Generate docs: `/docs-generate`
 3. Run quality checks: `/lint` and `/sanity`
-4. Commit and push: `git add -A && git commit -m "Release vVERSION"`
+4. Stage and commit changes:
+   ```bash
+   # IMPORTANT: Stage only release files explicitly (never use git add -A)
+   # This prevents accidentally including untracked files
+   git add CHANGELOG.rst changelogs/changelog.yaml galaxy.yml changelogs/fragments/
+   
+   # For amazon.aws and community.aws collections, also add:
+   # git add plugins/module_utils/common.py
+   
+   git commit -m "Release vVERSION"
+   ```
+5. Push: `git push origin prep_vVERSION`
 
 ## Release Summary Formatting Rules
 
