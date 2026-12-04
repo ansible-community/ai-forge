@@ -275,6 +275,40 @@ grep -q "VERSION:" changelogs/changelog.yaml || {
 [references/changelog-validation.md](references/changelog-validation.md) for indentation
 fixes, line-length limits, and `.plugin-cache.yaml` cleanup.
 
+**Validate changelog changes**:
+
+```bash
+# CHANGELOG.rst should ONLY add new version section at top
+echo "=== Checking CHANGELOG.rst ==="
+git diff CHANGELOG.rst | head -50
+
+# changelog.yaml should have new release entry in correct order
+echo ""
+echo "=== Checking changelog.yaml ==="
+git diff changelogs/changelog.yaml | grep -A 5 "^+.*VERSION:"
+
+echo ""
+echo "=== Verifying version order in changelog.yaml ==="
+grep -E '^\s+[0-9]+\.' changelogs/changelog.yaml | head -10
+```
+
+**Review the output:**
+
+1. **CHANGELOG.rst**: Should only show additions (+) at the top for vVERSION. No changes to previous releases.
+
+2. **changelog.yaml**: Should show new VERSION entry.
+
+3. **Version order**: Verify versions are listed in descending SemVer order (newest first):
+   - ✅ Correct: `2.0.0, 1.1.0, 1.0.0`
+   - ❌ Wrong: `2.0.0, 10.0.0, 1.1.0` (lexicographic, not semantic)
+
+**Red flags** (stop and investigate):
+- Changes to existing release notes in CHANGELOG.rst
+- Missing VERSION entry in changelog.yaml
+- Versions out of SemVer order (indicates YAML lexicographic sorting issue)
+- Unexpected modifications to other release versions
+- Large formatting changes in changelog.yaml (flag for release owner review)
+
 ### Step 9 — Display changes and next steps
 
 Show what was changed:
