@@ -151,6 +151,9 @@ git add CHANGELOG.rst changelogs/changelog.yaml galaxy.yml changelogs/fragments/
 # For amazon.aws and community.aws collections, also add:
 # git add plugins/module_utils/common.py
 
+# For kubernetes.core and community.okd collections, also add:
+# git add Makefile README.md
+
 git commit -m "Release v${VERSION}
 
 - Update galaxy.yml version

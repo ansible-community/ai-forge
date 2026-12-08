@@ -193,6 +193,20 @@ Or use the Edit tool to update line 7 in `plugins/module_utils/common.py`:
 AMAZON_AWS_COLLECTION_VERSION = "VERSION"
 ```
 
+**IMPORTANT**: For `kubernetes.core` and `community.okd` collections only, also update:
+
+```bash
+# Update VERSION in Makefile
+sed -i.bak "s/^VERSION = .*/VERSION = VERSION/" Makefile
+
+# Update version in README.md installation example
+sed -i.bak "s/version: [0-9].*/version: VERSION/" README.md
+```
+
+Or use the Edit tool to update:
+- `Makefile` line 2: `VERSION = VERSION`
+- `README.md` requirements.yml snippet: `version: VERSION`
+
 ### Step 6 — Create release summary fragment
 
 **CRITICAL**: Module and plugin names MUST be wrapped in double backticks (\`\`name\`\`).
@@ -342,6 +356,7 @@ git diff --stat
 - Updated changelog.yaml
 - Deleted fragment files
 - (amazon.aws/community.aws only) Updated plugins/module_utils/common.py AMAZON_AWS_COLLECTION_VERSION
+- (kubernetes.core/community.okd only) Updated Makefile VERSION and README.md version
 
 Ask the user to confirm the changes look correct before proceeding.
 
@@ -358,6 +373,9 @@ Provide next steps:
    
    # For amazon.aws and community.aws collections, also add:
    # git add plugins/module_utils/common.py
+   
+   # For kubernetes.core and community.okd collections, also add:
+   # git add Makefile README.md
    
    git commit -m "Release vVERSION"
    ```
@@ -485,5 +503,6 @@ Show final status with:
 - ✅ Release summary created
 - ✅ CHANGELOG generated
 - ✅ (amazon.aws/community.aws only) AMAZON_AWS_COLLECTION_VERSION updated
+- ✅ (kubernetes.core/community.okd only) Makefile VERSION and README.md version updated
 
 List changed files and provide clear next steps.
