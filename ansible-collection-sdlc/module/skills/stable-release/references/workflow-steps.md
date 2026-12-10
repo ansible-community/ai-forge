@@ -144,11 +144,30 @@ Continue despite failures if `--force` flag provided.
 **Purpose**: Commit changes and push to fork
 
 ```bash
-git commit and git push
+# IMPORTANT: Stage only release files explicitly (never use git add -A)
+# This prevents accidentally including untracked files
+git add CHANGELOG.rst changelogs/changelog.yaml galaxy.yml changelogs/fragments/
+
+# For amazon.aws and community.aws collections, also add:
+# git add plugins/module_utils/common.py
+
+# For kubernetes.core and community.okd collections, also add:
+# git add Makefile README.md
+
+git commit -m "Release v${VERSION}
+
+- Update galaxy.yml version
+- Generate CHANGELOG.rst
+- Update changelogs/changelog.yaml
+- Process changelog fragments
+
+Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>"
+
+git push origin prep_v${VERSION}
 ```
 
-- Stages release files
-- Commits with standard message
+- Stages release files **explicitly** (avoid `git add -A`)
+- Commits with standard message including co-author attribution
 - Pushes to origin (fork)
 
 **Output**:

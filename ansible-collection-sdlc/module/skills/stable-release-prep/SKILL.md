@@ -193,6 +193,21 @@ Or use the Edit tool to update line 7 in `plugins/module_utils/common.py`:
 AMAZON_AWS_COLLECTION_VERSION = "VERSION"
 ```
 
+**IMPORTANT**: For `kubernetes.core` and `community.okd` collections only, also update:
+
+```bash
+# Update VERSION in Makefile
+sed -i.bak "s/^VERSION = .*/VERSION = VERSION/" Makefile
+
+# Update version in README.md installation example
+sed -i.bak "s/version: [0-9].*/version: VERSION/" README.md
+```
+
+Or use the Edit tool to update:
+
+- `Makefile` line 2: `VERSION = VERSION`
+- `README.md` requirements.yml snippet: `version: VERSION`
+
 ### Step 6 — Create release summary fragment
 
 **CRITICAL**: Module and plugin names MUST be wrapped in double backticks (\`\`name\`\`).
@@ -275,6 +290,57 @@ grep -q "VERSION:" changelogs/changelog.yaml || {
 [references/changelog-validation.md](references/changelog-validation.md) for indentation
 fixes, line-length limits, and `.plugin-cache.yaml` cleanup.
 
+**Validate changelog changes**:
+
+```bash
+# CHANGELOG.rst should ONLY add new version section at top
+echo "=== Checking CHANGELOG.rst ==="
+git diff CHANGELOG.rst | head -50
+
+# changelog.yaml should have new release entry in correct order
+echo ""
+echo "=== Checking changelog.yaml ==="
+git diff changelogs/changelog.yaml | grep -A 5 "^+.*VERSION:"
+
+echo ""
+echo "=== Verifying version order in changelog.yaml ==="
+# Verify VERSION is the last (newest) version in the file
+LAST_VERSION=$(grep -E '^\s+[0-9]+\.[0-9]+\.[0-9]+:' changelogs/changelog.yaml | tail -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+echo "Last version in changelog.yaml: $LAST_VERSION"
+
+if [ "$LAST_VERSION" = "VERSION" ]; then
+  echo "✓ VERSION is the newest version (last in file)"
+else
+  echo "✗ ERROR: VERSION should be last but found $LAST_VERSION"
+  echo "This indicates a version ordering issue"
+  exit 1
+fi
+
+# Verify it comes after the previous version in the same series
+MAJOR_MINOR=$(echo "VERSION" | grep -oE '^[0-9]+\.[0-9]+')
+PREV_VERSION=$(grep -E "^\s+${MAJOR_MINOR}\.[0-9]+:" changelogs/changelog.yaml | tail -2 | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+if [ -n "$PREV_VERSION" ]; then
+  echo "✓ Previous version in series: $PREV_VERSION"
+  echo "✓ New version added: VERSION"
+fi
+```
+
+**Review the output:**
+
+1. **CHANGELOG.rst**: Should only show additions (+) at the top for vVERSION. No changes to previous releases.
+
+2. **changelog.yaml**: Should show new VERSION entry.
+
+3. **Version order**: Verify VERSION is the last (newest) entry and follows the previous version in its series
+
+**Red flags** (stop and investigate):
+
+- Changes to existing release notes in CHANGELOG.rst
+- Missing VERSION entry in changelog.yaml
+- Versions out of SemVer order (indicates YAML lexicographic sorting issue)
+- Unexpected modifications to other release versions
+- Large formatting changes in changelog.yaml (flag for release owner review)
+
 ### Step 9 — Display changes and next steps
 
 Show what was changed:
@@ -292,6 +358,7 @@ git diff --stat
 - Updated changelog.yaml
 - Deleted fragment files
 - (amazon.aws/community.aws only) Updated plugins/module_utils/common.py AMAZON_AWS_COLLECTION_VERSION
+- (kubernetes.core/community.okd only) Updated Makefile VERSION and README.md version
 
 Ask the user to confirm the changes look correct before proceeding.
 
@@ -300,7 +367,23 @@ Provide next steps:
 1. Review changes: `git diff`
 2. Generate docs: `/docs-generate`
 3. Run quality checks: `/lint` and `/sanity`
-4. Commit and push: `git add -A && git commit -m "Release vVERSION"`
+4. Stage and commit changes:
+
+   ```bash
+   # IMPORTANT: Stage only release files explicitly (never use git add -A)
+   # This prevents accidentally including untracked files
+   git add CHANGELOG.rst changelogs/changelog.yaml galaxy.yml changelogs/fragments/
+
+   # For amazon.aws and community.aws collections, also add:
+   # git add plugins/module_utils/common.py
+
+   # For kubernetes.core and community.okd collections, also add:
+   # git add Makefile README.md
+
+   git commit -m "Release vVERSION"
+   ```
+
+5. Push: `git push origin prep_vVERSION`
 
 ## Release Summary Formatting Rules
 
@@ -424,5 +507,6 @@ Show final status with:
 - ✅ Release summary created
 - ✅ CHANGELOG generated
 - ✅ (amazon.aws/community.aws only) AMAZON_AWS_COLLECTION_VERSION updated
+- ✅ (kubernetes.core/community.okd only) Makefile VERSION and README.md version updated
 
 List changed files and provide clear next steps.

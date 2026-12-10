@@ -265,8 +265,11 @@ The orchestrator executes in this order:
 
 ### Step 6: Commit & Push
 
-- Stage all changes
-- Create commit with standard message
+- Stage release files **explicitly** (never use `git add -A`)
+  - `CHANGELOG.rst`, `changelogs/changelog.yaml`, `galaxy.yml`, `changelogs/fragments/`
+  - For amazon.aws/community.aws: also `plugins/module_utils/common.py`
+  - For kubernetes.core/community.okd: also `Makefile`, `README.md`
+- Create commit with standard message including co-author attribution
 - Push to origin (fork)
 
 ### Step 7: Pull Request (Conditional)
