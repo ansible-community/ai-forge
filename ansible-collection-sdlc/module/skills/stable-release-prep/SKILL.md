@@ -204,6 +204,7 @@ sed -i.bak "s/version: [0-9].*/version: VERSION/" README.md
 ```
 
 Or use the Edit tool to update:
+
 - `Makefile` line 2: `VERSION = VERSION`
 - `README.md` requirements.yml snippet: `version: VERSION`
 
@@ -333,6 +334,7 @@ fi
 3. **Version order**: Verify VERSION is the last (newest) entry and follows the previous version in its series
 
 **Red flags** (stop and investigate):
+
 - Changes to existing release notes in CHANGELOG.rst
 - Missing VERSION entry in changelog.yaml
 - Versions out of SemVer order (indicates YAML lexicographic sorting issue)
@@ -366,19 +368,21 @@ Provide next steps:
 2. Generate docs: `/docs-generate`
 3. Run quality checks: `/lint` and `/sanity`
 4. Stage and commit changes:
+
    ```bash
    # IMPORTANT: Stage only release files explicitly (never use git add -A)
    # This prevents accidentally including untracked files
    git add CHANGELOG.rst changelogs/changelog.yaml galaxy.yml changelogs/fragments/
-   
+
    # For amazon.aws and community.aws collections, also add:
    # git add plugins/module_utils/common.py
-   
+
    # For kubernetes.core and community.okd collections, also add:
    # git add Makefile README.md
-   
+
    git commit -m "Release vVERSION"
    ```
+
 5. Push: `git push origin prep_vVERSION`
 
 ## Release Summary Formatting Rules
