@@ -2,10 +2,10 @@
 name: network-collection-triage
 description: >-
   Triage bug reports, CI failures, and GitHub issues across Ansible network
-  collections (cisco.ios, cisco.iosxr, cisco.nxos, arista.eos,
-  ansible.netcommon, ansible.utils, etc.). Two modes: scan mode for bulk weekly
-  triage across all repos, and direct mode for deep triage of a single
-  issue. Network-specific: uses cross-collection cascade detection for
+  collections and selected related collections (`ansible.scm`,
+  `ansible.platform`). Two modes: scan mode for bulk weekly triage across all
+  repos, and direct mode for deep triage of a single issue. Network-specific:
+  uses cross-collection cascade detection for
   shared dependencies (netcommon, utils) and known network CI failure
   patterns. Outputs structured JSON and markdown. Use when asked to triage
   network issues, scan network issues, weekly triage, triage CI failure,
@@ -33,8 +33,9 @@ argument-hint: "[<github-issue-url>] [--scan]"
 ## Purpose
 
 Triage bug reports, CI failures, and GitHub issues across Ansible network
-collections. Categorize items, check known network CI failure patterns,
-assess severity with cross-collection cascade detection for shared
+collections and selected related collections in scope. Categorize items, check
+known network CI failure patterns, and assess severity with cross-collection
+cascade detection for shared
 dependencies (`ansible.netcommon`, `ansible.utils`, `ansible.pylibssh`), and produce structured
 JSON and markdown output suitable for downstream dashboards or reports.
 
@@ -48,7 +49,7 @@ because the triage logic depends on network-specific domain knowledge:
 - **Known CI failure patterns** specific to network collection CI (Galaxy
   version lag for netcommon, persistent connection timeout leaks, etc.)
 - **Scoped repo list** — queries a fixed set of network collection repositories
-  under the `ansible-collections` GitHub org
+  under `ansible-collections`, plus selected collections under the `ansible` GitHub org
 
 A generic collection triage skill would not have this domain knowledge.
 
@@ -58,13 +59,13 @@ TRIGGER when:
 
 - A user asks to triage network collection issues or CI failures
 - A user asks to scan repos for unassigned bugs/PRs (scan mode)
-- A user pastes a GitHub issue URL or CI failure link for a network collection
+- A user pastes a GitHub issue URL or CI failure link for a collection in scope
 - A user asks for a weekly triage report
 - A user says "triage network", "scan network issues", or "weekly triage"
 
 DO NOT TRIGGER when:
 
-- The issue is in a non-network collection (use generic triage instead)
+- The issue is outside the Collections in Scope list (use generic triage instead)
 - The user is asking general Ansible questions unrelated to triage
 - The user wants to fix a bug (use a bugfix workflow instead)
 
@@ -105,6 +106,7 @@ for additional context if needed (collection, platform, Ansible version).
 | `ansible.netcommon` | Shared (connection plugins, base classes) | N/A |
 | `ansible.utils` | Shared (utility filters, cli_parse) | N/A |
 | `ansible.pylibssh` | SSH Client for Ansible Network Collections | N/A |
+| `ansible.platform` | Ansible Automation Platform | AAP REST API |
 | `cisco.ios` | Cisco IOS / IOS-XE | network_cli |
 | `cisco.iosxr` | Cisco IOS-XR | network_cli, netconf |
 | `cisco.nxos` | Cisco NX-OS | network_cli, httpapi |
@@ -113,7 +115,9 @@ for additional context if needed (collection, platform, Ansible version).
 | `vyos.vyos` | VyOS | network_cli |
 | `ansible.scm` | Manage Git repositories with Ansible | git |
 
-**GitHub org**: `ansible-collections`
+Most repositories are under `ansible-collections`. Exceptions in this list:
+`ansible.pylibssh` is `ansible/pylibssh`, and `ansible.platform` is
+`ansible/ansible.platform`.
 
 ---
 
@@ -126,27 +130,46 @@ for additional context if needed (collection, platform, Ansible version).
 Use `gh` to query each repo in scope. Fetch open issues
 and open pull requests from the last 14 days (configurable).
 
-**For bugs (issues):**
+**For bugs (issues)** — active items only (exclude stale label):
 
 ```bash
 gh issue list --repo ansible-collections/cisco.ios --state open \
-  --search "updated:>=YYYY-MM-DD" --json number,title,url,labels,createdAt,author,assignees --limit 50 --search "-label:stale"
+  --search "updated:>=YYYY-MM-DD -label:stale" \
+  --json number,title,url,labels,createdAt,updatedAt,author,assignees --limit 50
 ```
 
-**For pull requests:**
+**For pull requests** — active items only (exclude stale label):
 
 ```bash
 gh pr list --repo ansible-collections/cisco.ios --state open \
-  --search "updated:>=YYYY-MM-DD draft:false" \
-  --json number,title,url,labels,createdAt,author,isDraft,reviewDecision \
-  --limit 50 --search "-label:stale"
+  --search "updated:>=YYYY-MM-DD draft:false -label:stale" \
+  --json number,title,url,labels,createdAt,updatedAt,author,isDraft,reviewDecision,additions,deletions,changedFiles \
+  --limit 50
 ```
 
-Run these for every repo in the Collections in Scope table:
+**For stale issues** — open items labelled `stale` (no timeline filter):
+
+```bash
+gh issue list --repo ansible-collections/cisco.ios --state open \
+  --search "label:stale" \
+  --json number,title,url,labels,createdAt,updatedAt,author,assignees --limit 50
+```
+
+**For stale pull requests** — open PRs labelled `stale` (no timeline filter):
+
+```bash
+gh pr list --repo ansible-collections/cisco.ios --state open \
+  --search "label:stale draft:false" \
+  --json number,title,url,labels,createdAt,updatedAt,author,isDraft,reviewDecision,additions,deletions,changedFiles \
+  --limit 50
+```
+
+Run the active and stale queries for every repo in the Collections in Scope table:
 
 ```
 ansible-collections/ansible.netcommon
 ansible/pylibssh
+ansible/ansible.platform
 ansible-collections/ansible.utils
 ansible-collections/cisco.ios
 ansible-collections/cisco.iosxr
@@ -159,25 +182,39 @@ ansible-collections/ansible.scm
 
 ### Filter and record results based on the timeline (default: T-14 days)
 
+**Active items** (main triage lists):
+
 - **Ignore** PRs where isDraft is True
 - **Ignore** closed issues
 - **Ignore** closed/merged PRs
-- **Ignore** any issue or PR that is labelled as 'stale'
+- **Ignore** any issue or PR that is labelled as `stale` (already excluded by search)
 - Group by repository and type (issue vs PR)
-- **Store ALL items** for the complete listing section (no filtering at this stage)
+- **Store ALL active items** under `repositories[].issues` and `repositories[].pullRequests`
 
-Combine all results into a single list for processing.
+**Stale items** (separate dashboard pane):
+
+- **Include** only open issues and PRs labelled `stale`
+- **Ignore** draft PRs
+- **Store ALL stale items** under `repositories[].staleIssues` and `repositories[].stalePullRequests`
+- Triage each stale item (severity, summary, recommendedOwner, nextAction) the same way as active items
+- Set `statistics.staleCount` to `sum(repositories[].staleIssues.length + repositories[].stalePullRequests.length)`
+
+Combine active results into a single list for processing (Steps 3–6). Process stale items in the same categorization pass but keep them in the stale arrays only — do not duplicate stale items in the active arrays.
 
 ### Step 2 — Check CI status for each repo
 
-For each repo, check the latest CI workflow run status:
+For each repo, identify its primary CI workflow and check the latest runs on
+the repository's default branch. For example:
 
 ```bash
 gh run list --repo ansible-collections/cisco.ios --workflow tests.yml \
   --json status,conclusion,headBranch,createdAt,url --limit 5 --branch main
 ```
 
-Note any repos where the main branch CI is currently failing — this feeds
+Use the repository's default branch in this query. The current default branch
+for `ansible/ansible.platform` is `devel`, so use `--branch devel` for that repo.
+
+Note any repos where CI on the default branch is currently failing — this feeds
 into cross-collection signal detection step.
 
 Use the five most recent runs from the query (`--limit 5`). Count a run as passing only when
@@ -311,7 +348,7 @@ The agent **must** emit valid JSON (UTF-8) that passes
 
 | Field | Type | Description |
 |--------|------|-------------|
-| `schemaVersion` | string | e.g. `"1.1"` |
+| `schemaVersion` | string | e.g. `"1.2"` |
 | `meta` | object | `generatedAt` (ISO 8601), `timelineStart`, `timelineEnd`, `repos` (short names `owner/repo`) |
 | `statistics` | object | Required: `totalIssues`, `totalPrs`, `criticalCount`. Optional: `staleCount`, `majorCount`, `minorCount`, `trivialCount`, `issuesOpen`, `prsOpen`, `issuesWithAssignees`, `prsApproved`, `averagePrAgeDays`, etc. |
 | `priorityMatrix` | object | Keys `critical`/`high`/`medium`/`low`, each with `immediate`, `thisWeek`, `thisMonth`, `backlog` counts (numbers). |
@@ -328,9 +365,11 @@ The agent **must** emit valid JSON (UTF-8) that passes
 |--------|------|-------------|
 | `name` | string | `owner/repo` |
 | `url` | string | GitHub repo URL |
-| `issues` | array | All issues in window (see **Issue row**). |
-| `pullRequests` | array | All PRs in window (see **Pull request row**). |
-| `ci-status` | object \| null | Latest main-branch CI from Step 2 (`gh run list --limit 5`), or `null` when CI could not be fetched. |
+| `issues` | array | Active (non-stale) issues in window (see **Issue row**). |
+| `pullRequests` | array | Active (non-stale) PRs in window (see **Pull request row**). |
+| `staleIssues` | array | Open issues labelled `stale` (same row shape as **Issue row**). |
+| `stalePullRequests` | array | Open PRs labelled `stale` (same row shape as **Pull request row**). |
+| `ci-status` | object \| null | Latest default-branch CI from Step 2 (`gh run list --limit 5`), or `null` when CI could not be fetched. |
 
 **`ci-status` object** (per repo; set to `null` when `gh run list` failed for that repo)
 
@@ -380,11 +419,40 @@ Same fields as **Issue row**, plus:
 |--------|------|------|
 | `state` | string | `open` \| `closed` \| `merged`. |
 | `reviewStatus` | string | Required. e.g. `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`. |
+| `additions` | integer \| null | Required. Raw added-line count from GitHub; use `null` if unavailable. |
+| `deletions` | integer \| null | Required. Raw deleted-line count from GitHub; use `null` if unavailable. |
+| `changedFiles` | integer \| null | Required. Raw changed-file count from GitHub; use `null` if unavailable. |
+
+Preserve GitHub's values as reported. Do not estimate missing counts or replace
+unavailable values with zero. The dashboard calculates a change-size label from
+`additions + deletions`; the skill must not calculate or interpret that label.
+
+Example PR row (including a count unavailable from the source):
+
+```json
+{
+  "number": 314,
+  "title": "Fix network parser output",
+  "url": "https://github.com/ansible-collections/cisco.ios/pull/314",
+  "state": "open",
+  "severity": "major",
+  "summary": "Corrects parsed interface state for the documented output.",
+  "labels": [],
+  "assignees": [],
+  "component": "parser",
+  "recommendedOwner": "network team",
+  "nextAction": "Review the parser change.",
+  "reviewStatus": "REVIEW_REQUIRED",
+  "additions": 75,
+  "deletions": null,
+  "changedFiles": 4
+}
+```
 
 `priorityMatrix` buckets (`critical`/`high`/`medium`/`low`) are separate from per-item
 triage severity (`critical`/`major`/`minor`/`trivial` above).
 
-**Completeness**: `sum(repositories[].issues.length)` must equal the open issues you analyzed for the listing (per workflow rules); same for PRs. Nothing omitted for brevity.
+**Completeness**: `sum(repositories[].issues.length)` must equal the active (non-stale) open issues you analyzed; same for `pullRequests`. Stale items live only in `staleIssues` / `stalePullRequests` and must not appear in the active arrays. Nothing omitted for brevity.
 
 ---
 
@@ -398,13 +466,13 @@ Determine which collection, which module/plugin, and what connection type.
 If a GitHub URL is provided, fetch the issue or PR details:
 
 ```bash
-gh issue view <number> --repo ansible-collections/<collection> --json title,body,labels,comments
+gh issue view <number> --repo <owner>/<repo> --json title,body,labels,comments
 ```
 
 or:
 
 ```bash
-gh pr view <number> --repo ansible-collections/<collection> --json title,body,labels,files,statusCheckRollup
+gh pr view <number> --repo <owner>/<repo> --json title,body,labels,files,statusCheckRollup,additions,deletions,changedFiles
 ```
 
 ### Step 2 — Check for known CI failure patterns
@@ -432,7 +500,7 @@ Use the Output Format below.
 Every triage produces this structured report:
 
 ```markdown
-## Network Collection Triage Report
+## Ansible Collection Triage Report
 
 **Date**: [date]
 **Mode**: [Scan / Direct]
@@ -475,6 +543,6 @@ Every triage produces this structured report:
   (netcommon, utils, pylibssh, ios, iosxr, nxos, eos, scm).
 - **Empty results**: If no open bugs or PRs are found for a repo, skip it
   silently. If ALL repos return empty, report "No open items found across
-  network collections" and confirm the time window.
+  collections in scope" and confirm the time window.
 - **Repo not found**: If `gh` returns a 404 for a repo, skip it and note
   the skip in the output. The repo may have been renamed or archived.
