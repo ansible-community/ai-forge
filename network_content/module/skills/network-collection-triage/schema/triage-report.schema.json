@@ -19,7 +19,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "description": "Schema version identifier, e.g. \"1.1\".",
+      "description": "Schema version identifier, e.g. \"1.2\".",
       "pattern": "^\\d+\\.\\d+$"
     },
     "meta": {
@@ -267,7 +267,10 @@
         "component",
         "recommendedOwner",
         "nextAction",
-        "reviewStatus"
+        "reviewStatus",
+        "additions",
+        "deletions",
+        "changedFiles"
       ],
       "properties": {
         "number": { "type": "integer", "minimum": 1 },
@@ -293,7 +296,10 @@
         "component": { "type": "string", "minLength": 1 },
         "recommendedOwner": { "type": "string", "minLength": 1 },
         "nextAction": { "type": "string", "minLength": 1 },
-        "reviewStatus": { "type": "string", "minLength": 1 }
+        "reviewStatus": { "type": "string", "minLength": 1 },
+        "additions": {"type": ["integer", "null"], "minimum": 0, "description": "Raw added-line count from GitHub, or null when unavailable."},
+        "deletions": {"type": ["integer", "null"], "minimum": 0, "description": "Raw deleted-line count from GitHub, or null when unavailable."},
+        "changedFiles": {"type": ["integer", "null"], "minimum": 0, "description": "Raw changed-file count from GitHub, or null when unavailable."}
       }
     },
     "ciRun": {
@@ -378,7 +384,9 @@
             { "type": "null" }
           ],
           "description": "Latest main-branch CI from gh run list, or null when CI could not be fetched."
-        }
+        },
+        "staleIssues": {"type": "array", "items": {"$ref": "#/$defs/issue"}, "description": "Open issues labelled stale (excluded from issues[])."},
+        "stalePullRequests": {"type": "array", "items": {"$ref": "#/$defs/pullRequest"}, "description": "Open PRs labelled stale (excluded from pullRequests[])."}
       }
     }
   }

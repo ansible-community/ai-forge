@@ -75,6 +75,18 @@ def check_statistics_consistency(document: dict[str, Any]) -> list[str]:
             f"({pr_count})"
         )
 
+    stale_count = sum(
+        len(repo.get("staleIssues", [])) + len(repo.get("stalePullRequests", []))
+        for repo in repositories
+    )
+    expected_stale = statistics.get("staleCount")
+    if isinstance(expected_stale, int) and stale_count != expected_stale:
+        errors.append(
+            "statistics.staleCount "
+            f"({expected_stale}) does not match sum of repositories[].staleIssues "
+            f"+ repositories[].stalePullRequests ({stale_count})"
+        )
+
     for repo in repositories:
         name = repo.get("name", "<unknown>")
         ci_status = repo.get("ci-status")
